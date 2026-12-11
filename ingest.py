@@ -1,0 +1,32 @@
+from langchain_community.document_loaders import DirectoryLoader, TextLoader
+from langchain_text_splitters import RecursiveCharacterTextSplitter
+from langchain_huggingface import HuggingFaceEmbeddings
+from langchain_chroma import Chroma
+
+# 1. load
+docs = DirectoryLoader("data", glob="*.txt", loader_cls=TextLoader,
+                       loader_kwargs={"encoding": "utf-8"}).load()
+
+trimmed = 0
+for d in docs:
+    parts = d.page_content.rsplit("\nReferences",1)
+    if len(parts) == 2:
+        d.page_content = parts[0]
+        trimmed += 1
+print("references removed from ", trimmed, " papers")
+
+# 2. split
+splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=150)
+chunks = splitter.split_documents(docs)
+print(len(docs), "papers,", len(chunks), "chunks")
+
+# 3. embed and store
+embeddings = HuggingFaceEmbeddings(model_name="sentence-transformers/all-MiniLM-L6-v2")
+db = Chroma.from_documents(chunks, embeddings, persist_directory="chroma_db")
+
+# 4. retrieve
+retriever = db.as_retriever(search_kwargs={"k": 4})
+for d in retriever.invoke("How does metformin lower blood sugar?"):
+    print(d.metadata["source"])
+    print(d.page_content[:300], "\n")
+
