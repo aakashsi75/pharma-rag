@@ -1,38 +1,101 @@
+# import json
+# from langchain_chroma import Chroma
+# from langchain_huggingface import HuggingFaceEmbeddings
+# from sentence_transformers import CrossEncoder
+
+# embeddings = HuggingFaceEmbeddings(model_name='sentence-transformers/all-MiniLM-L6-v2')
+# vector_store = Chroma(persist_directory='chroma_db',embedding_function=embeddings)
+# reranker = CrossEncoder("BAAI/bge-reranker-v2-m3")
+
+# with open("questions.json",encoding="utf-8") as f:
+#     questions = json.load(f)
+    
+# hits = 0
+# for q in questions:
+#     docs = vector_store.similarity_search(q['question'],k=10)
+#     pairs = []
+#     for i in range(len(docs)):
+#         pairs.append((q['question'],docs[i].page_content))
+#     scores = reranker.predict(pairs)
+#     results = []
+#     for i in range(len(docs)):
+#         results.append((scores[i],docs[i]))
+
+#     results.sort(key=lambda r : r[0], reverse=True)
+
+#     docs = []
+#     for score, doc in results[:4]:
+#         docs.append(doc)
+        
+#     expected = q['paper'] if isinstance(q['paper'],list) else [q['paper']]
+#     if any(p in d.metadata['source'] for d in docs for p in expected):
+#         hits += 1
+#     else:
+#         print("\nMISSED:", q["question"], "| expected", q["paper"])
+#         for d in docs:
+#             print("  got", d.metadata["source"], "-", d.page_content[:150].replace("\n", " "))
+
+# print(f"{hits}/{len(questions)} found")
+
 import json
+import time
+from dotenv import load_dotenv
 from langchain_chroma import Chroma
 from langchain_huggingface import HuggingFaceEmbeddings
+from langchain_google_genai import ChatGoogleGenerativeAI
 from sentence_transformers import CrossEncoder
 
-embeddings = HuggingFaceEmbeddings(model_name='sentence-transformers/all-MiniLM-L6-v2')
-vector_store = Chroma(persist_directory='chroma_db',embedding_function=embeddings)
-reranker = CrossEncoder("BAAI/bge-reranker-v2-m3")
+load_dotenv()
 
-with open("questions.json",encoding="utf-8") as f:
+embeddings = HuggingFaceEmbeddings(model_name="sentence-transformers/all-MiniLM-L6-v2")
+vector_store = Chroma(persist_directory="chroma_db", embedding_function=embeddings)
+reranker = CrossEncoder("BAAI/bge-reranker-v2-m3")
+judge = ChatGoogleGenerativeAI(model="gemini-3.5-flash-lite")
+
+with open("questions.json", encoding="utf-8") as f:
     questions = json.load(f)
-    
+
 hits = 0
 for q in questions:
-    docs = vector_store.similarity_search(q['question'],k=10)
+    question = q["question"]
+
+    # 1. retrieve 10, rerank, keep the best 4
+    docs = vector_store.similarity_search(question, k=10)
     pairs = []
-    for i in range(len(docs)):
-        pairs.append((q['question'],docs[i].page_content))
+    for d in docs:
+        pairs.append((question, d.page_content))
     scores = reranker.predict(pairs)
+
     results = []
     for i in range(len(docs)):
-        results.append((scores[i],docs[i]))
+        results.append((scores[i], docs[i]))
+    results.sort(key=lambda r: r[0], reverse=True)
 
-    results.sort(key=lambda r : r[0], reverse=True)
-
-    docs = []
+    top = []
     for score, doc in results[:4]:
-        docs.append(doc)
-        
-    expected = q['paper'] if isinstance(q['paper'],list) else [q['paper']]
-    if any(p in d.metadata['source'] for d in docs for p in expected):
+        top.append(doc)
+
+    # 2. put the 4 chunks into one text
+    passages = ""
+    for n in range(len(top)):
+        passages += f"Passage {n + 1}:\n{top[n].page_content}\n\n"
+
+    # 3. ask the judge
+    prompt = (
+        f"Question: {question}\n\n"
+        f"{passages}"
+        "Does at least one of these passages contain information that "
+        "directly answers the question? Reply with only YES or NO."
+    )
+    verdict = judge.invoke(prompt).text.strip().upper()
+
+    if verdict.startswith("YES"):
         hits += 1
     else:
-        print("\nMISSED:", q["question"], "| expected", q["paper"])
-        for d in docs:
+        print("\nMISSED:", question)
+        for d in top:
             print("  got", d.metadata["source"], "-", d.page_content[:150].replace("\n", " "))
 
-print(f"{hits}/{len(questions)} found")
+    time.sleep(5)   # stay under the free-tier rate limit
+
+print(f"{hits}/{len(questions)} answerable from the retrieved chunks")
