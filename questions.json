@@ -1,0 +1,12 @@
+[
+  {"question": "How does metformin lower blood sugar?", "paper": ["PMC10312383.1","PMC12411643.1","PMC10487922.1"]},
+  {"question": "What effect does metformin have on the gut?", "paper": ["PMC10312383.1","PMC11157079.1"]},
+  {"question": "Can metformin reduce glucose by acting on the brain?", "paper": "PMC13667995.1"},
+  {"question": "Is metformin linked to a lower risk of PVR after retinal detachment surgery?", "paper": "PMC13850723.1"},
+  {"question": "Does metformin use affect cancer progression in diabetics treated with BCG?", "paper": "PMC13849943.1"},
+  {"question": "For which prediabetic patients might metformin be considered?", "paper": "PMC13848332.1"},
+  {"question": "How do impaired fasting glucose and impaired glucose tolerance differ?", "paper": "PMC13848332.1"},
+  {"question": "Why does the liver keep producing glucose in obese people?", "paper": "PMC13848836.1"},
+  {"question": "How does brown fat generate heat?", "paper": "PMC13848836.1"},
+  {"question": "How are gut bacteria connected to fatty liver disease?", "paper": "PMC13849765.1"}
+]

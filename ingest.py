@@ -16,9 +16,29 @@ for d in docs:
 print("references removed from ", trimmed, " papers")
 
 # 2. split
-splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=150)
+splitter = RecursiveCharacterTextSplitter(chunk_size=800, chunk_overlap=150)
 chunks = splitter.split_documents(docs)
 print(len(docs), "papers,", len(chunks), "chunks")
+
+merged = []
+small = None
+
+for c in chunks:
+    if small:
+        if small.metadata["source"] == c.metadata["source"]:
+            c.page_content = small.page_content + "\n" + c.page_content
+        else:
+            merged.append(small)
+        small = None
+
+    if len(c.page_content) <= 200:
+        small = c          # hold it for the next chunk
+    else:
+        merged.append(c)
+
+if small:
+    merged.append(small)
+chunks = merged
 
 # 3. embed and store
 embeddings = HuggingFaceEmbeddings(model_name="sentence-transformers/all-MiniLM-L6-v2")
