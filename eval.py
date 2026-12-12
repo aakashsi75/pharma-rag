@@ -44,6 +44,8 @@ from langchain_chroma import Chroma
 from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_google_genai import ChatGoogleGenerativeAI
 from sentence_transformers import CrossEncoder
+from langchain_core.prompts import PromptTemplate
+from langchain_core.output_parsers import StrOutputParser
 
 load_dotenv()
 
@@ -54,6 +56,20 @@ judge = ChatGoogleGenerativeAI(model="gemini-3.5-flash-lite")
 
 with open("questions.json", encoding="utf-8") as f:
     questions = json.load(f)
+    
+prompt = PromptTemplate(
+    template="""Question: {question}
+    
+{passages}
+Does at least one of these passages contain information that
+directly answers the question? Reply with only YES or NO.""",
+input_variables=['question','passages']
+)
+    
+parser = StrOutputParser()
+    
+# judge chain
+chain = prompt | judge | parser
 
 hits = 0
 for q in questions:
@@ -80,14 +96,10 @@ for q in questions:
     for n in range(len(top)):
         passages += f"Passage {n + 1}:\n{top[n].page_content}\n\n"
 
-    # 3. ask the judge
-    prompt = (
-        f"Question: {question}\n\n"
-        f"{passages}"
-        "Does at least one of these passages contain information that "
-        "directly answers the question? Reply with only YES or NO."
-    )
-    verdict = judge.invoke(prompt).text.strip().upper()
+    
+    result = chain.invoke({'question':question, 'passages':passages})
+    
+    verdict = result.strip().upper()
 
     if verdict.startswith("YES"):
         hits += 1
