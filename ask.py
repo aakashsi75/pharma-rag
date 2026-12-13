@@ -5,6 +5,7 @@ from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_chroma import Chroma
 from sentence_transformers import CrossEncoder
 from dotenv import load_dotenv
+from hybrid_search import hybrid_search
 
 load_dotenv()
 
@@ -31,8 +32,10 @@ llm = ChatGoogleGenerativeAI(
 
 question = 'How does metformin lower blood sugar?'
 
-retriever = vector_store.as_retriever(search_kwargs={'k':20})
-docs = retriever.invoke(question)
+# retriever = vector_store.as_retriever(search_kwargs={'k':20})
+# docs = retriever.invoke(question)
+
+docs = hybrid_search(question,20,0.70,0.30)
 
 unique = []
 seen_texts = set()
