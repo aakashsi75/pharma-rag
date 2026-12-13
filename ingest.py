@@ -2,6 +2,7 @@ from langchain_community.document_loaders import DirectoryLoader, TextLoader
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_chroma import Chroma
+import time
 
 # 1. load
 docs = DirectoryLoader("data", glob="*.txt", loader_cls=TextLoader,
@@ -42,8 +43,23 @@ chunks = merged
 
 # 3. embed and store
 embeddings = HuggingFaceEmbeddings(model_name="sentence-transformers/all-MiniLM-L6-v2")
-db = Chroma.from_documents(chunks, embeddings, persist_directory="chroma_db")
+db = Chroma(persist_directory="chroma_db",embedding_function=embeddings)
 
+BATCH = 500
+
+
+already = db._collection.count()
+print(already," chunks already in the database")
+
+start = time.time()
+for i in range(already,len(chunks),BATCH):
+    t = time.time()
+    db.add_documents(chunks[i:i+BATCH])
+    print("saved", min(i + BATCH, len(chunks)), "of", len(chunks),
+          "|", round(time.time() - t), "seconds")
+
+print("finished in", round(time.time() - start), "seconds")
+    
 # 4. retrieve
 retriever = db.as_retriever(search_kwargs={"k": 4})
 for d in retriever.invoke("How does metformin lower blood sugar?"):

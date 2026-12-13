@@ -46,6 +46,7 @@ from langchain_google_genai import ChatGoogleGenerativeAI
 from sentence_transformers import CrossEncoder
 from langchain_core.prompts import PromptTemplate
 from langchain_core.output_parsers import StrOutputParser
+from hybrid_search import hybrid_search
 
 load_dotenv()
 
@@ -75,8 +76,20 @@ hits = 0
 for q in questions:
     question = q["question"]
 
-    # 1. retrieve 10, rerank, keep the best 4
-    docs = vector_store.similarity_search(question, k=10)
+    # 1. retrieve 20, rerank, keep the best 4
+    # docs = vector_store.similarity_search(question, k=20)
+    docs = hybrid_search(question,20,0.70,0.30)
+
+    
+    unique = []
+    seen_texts = set()
+    for d in docs:
+        if d.page_content not in seen_texts:
+            seen_texts.add(d.page_content)
+            unique.append(d)
+    
+    docs = unique
+    
     pairs = []
     for d in docs:
         pairs.append((question, d.page_content))

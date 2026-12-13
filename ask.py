@@ -33,6 +33,15 @@ question = 'How does metformin lower blood sugar?'
 
 retriever = vector_store.as_retriever(search_kwargs={'k':20})
 docs = retriever.invoke(question)
+
+unique = []
+seen_texts = set()
+for d in docs:
+    if d.page_content not in seen_texts:
+        seen_texts.add(d.page_content)
+        unique.append(d)
+    
+docs = unique
 # docs = vector_store.similarity_search(question,k=4)
 
 reranker = CrossEncoder("BAAI/bge-reranker-v2-m3")
