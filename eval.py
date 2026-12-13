@@ -80,6 +80,16 @@ for q in questions:
     # docs = vector_store.similarity_search(question, k=20)
     docs = hybrid_search(question,20,0.70,0.30)
 
+    junk_markers = ["JOURNAL INFORMATION", "License URL:", "Keywords:", "Funding:"]
+    clean = []
+    for d in docs:
+        is_junk = False
+        for m in junk_markers:
+            if m in d.page_content:
+                is_junk = True
+        if not is_junk:
+            clean.append(d)
+    docs = clean
     
     unique = []
     seen_texts = set()
@@ -114,12 +124,14 @@ for q in questions:
     
     verdict = result.strip().upper()
 
-    if verdict.startswith("YES"):
+    expect = q["expect_answer"]
+    said_yes = verdict.startswith("YES")
+    if said_yes == expect:
         hits += 1
     else:
-        print("\nMISSED:", question)
+        print("\nWRONG:", question, "| judge said", verdict[:3])
         for d in top:
-            print("  got", d.metadata["source"], "-", d.page_content[:150].replace("\n", " "))
+            print("  got", d.metadata["source"], "-", repr(d.page_content[:150]))
 
     time.sleep(5)   # stay under the free-tier rate limit
 
